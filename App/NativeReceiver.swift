@@ -171,6 +171,8 @@ final class NativeReceiver {
     var onListening: ((UInt16, ReceiverConfiguration) -> Void)?
     var onStartupMilestone: ((CarPlayMediaSession.StartupMilestone) -> Void)?
     var onControlVerified: (() -> Void)?
+    /// Main thread: the AirPlay control TCP connection arrived (before Pair-Verify).
+    var onControlTCP: (() -> Void)?
     var onVideo: ((Data, VideoCodec) -> Void)?
     var onProjectionVideoReady: (() -> Void)?
     var onFirstBrowserVideo: (() -> Void)?
@@ -636,6 +638,7 @@ final class NativeReceiver {
                     switch update {
                     case .ready:
                         self.log(CWL("收到控制连接"))
+                        DispatchQueue.main.async { [weak self] in self?.onControlTCP?() }
                         if (configuration.usesLocalIOS16Compatibility || configuration.retriesLocalSourceAfterWiFiChange || configuration.carLinkVehiclePort != nil),
                            self.generation == generation {
                             self.reportStartupMilestone(.controlTCP)

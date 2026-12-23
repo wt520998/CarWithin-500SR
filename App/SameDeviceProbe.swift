@@ -20,12 +20,15 @@ final class SameDeviceProbe {
     private var requested = false
     private var milestone: CarPlayMediaSession.StartupMilestone?
     private var controlVerified = false
+    private var controlConnected = false
     private var receivedVideo = false
     private var expectsLocalControl = true
     private var restartedAfterHandoff = false
     var onLog: ((String) -> Void)?
     var onFinished: ((String) -> Void)?
     var onStage: ((String) -> Void)?
+    /// Main thread: CarPlay 控制连接迟迟未到，请界面层尝试重连 Wi-Fi。
+    var onRequestWiFiRecovery: (() -> Void)?
 
     func start(configuration: ReceiverConfiguration, identity: AccessoryIdentity, expectsLocalControl: Bool = true,
                restartedAfterHandoff: Bool = false) {
@@ -84,13 +87,17 @@ final class SameDeviceProbe {
     func stop() {
         active = false; generation = UUID(); transport.stop(); transport.onData = nil; parser = IAP2Parser()
         identity = nil; configuration = nil; messageBytes = Data(); sequence = 0x10; acknowledgement = 0
-        session = 1; lastPayloadSequence = nil; linked = false; authenticated = false; identified = false; requested = false; controlVerified = false; receivedVideo = false
+        session = 1; lastPayloadSequence = nil; linked = false; authenticated = false; identified = false; requested = false; controlVerified = false; controlConnected = false; receivedVideo = false
         milestone = nil
     }
     func noteStartupMilestone(_ next: CarPlayMediaSession.StartupMilestone) {
         guard active, expectsLocalControl, !receivedVideo,
               next.rawValue > (milestone?.rawValue ?? -1) else { return }
         milestone = next
+    }
+    func didConnectControl() {
+        guard active else { return }
+        controlConnected = true
     }
     func didVerifyControl() {
         guard active, !controlVerified else { return }
@@ -101,12 +108,31 @@ final class SameDeviceProbe {
         guard active else { return }
         receivedVideo = true
     }
-    private func requestSession(_ configuration: ReceiverConfiguration, includeWiFi: Bool = true) throws {
+    private func requestSession(_ configuration: ReceiverConfiguration, includeWiFi: Bool = true,
+                                address: String? = nil) throws {
         let wifi = includeWiFi
             ? try AccessoryMessages.WiFi(ssid: configuration.ssid, password: configuration.password, channel: configuration.wifiChannel)
             : nil
-        try send(AccessoryMessages.startSession(address: configuration.address, port: configuration.port,
+        try send(AccessoryMessages.startSession(address: address ?? configuration.address, port: configuration.port,
             deviceID: configuration.deviceID, wifi: wifi))
+    }
+    /// iOS 16 上热点 DHCP 换了本机地址后，CarPlay 服务有时再也连不到新的 Wi-Fi IP，
+    /// 只有关开 Wi-Fi 才恢复。这里先尝试稳定的回环地址，仍未连接则请求界面层重连 Wi-Fi。
+    private func scheduleLocalRecovery(_ configuration: ReceiverConfiguration) {
+        let run = generation
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, self.active, self.generation == run,
+                  self.expectsLocalControl, !self.controlConnected, !self.controlVerified else { return }
+            do {
+                self.onLog?(CWL("1.5 秒内未收到控制连接，改用本机回环地址 127.0.0.1 重试启动 CarPlay"))
+                try self.requestSession(configuration, address: "127.0.0.1")
+            } catch { self.onLog?("回环地址启动请求失败：\(error.localizedDescription)") }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, self.active, self.generation == run,
+                  self.expectsLocalControl, !self.controlConnected, !self.controlVerified else { return }
+            self.onRequestWiFiRecovery?()
+        }
     }
     private func retryAfterNetworkHandoff(_ configuration: ReceiverConfiguration, includeWiFi: Bool) {
         let run = generation
@@ -221,6 +247,7 @@ final class SameDeviceProbe {
                         catch { self.finish(CWL("会话重试失败：{1}", [String(describing: error)])) }
                     }
                 }
+                if configuration.carLinkVehiclePort == nil { scheduleLocalRecovery(configuration) }
             }
             requested = true
             stage(expectsLocalControl

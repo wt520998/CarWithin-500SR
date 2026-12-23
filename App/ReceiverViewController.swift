@@ -1206,6 +1206,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         receiver.onLog = { [weak self] in self?.log($0) }; bluetooth.onLog = { [weak self] in self?.log($0) }
         receiver.onStartupMilestone = { [weak self] in self?.sameDevice.noteStartupMilestone($0) }
         receiver.onControlVerified = { [weak self] in self?.sameDevice.didVerifyControl() }
+        receiver.onControlTCP = { [weak self] in self?.sameDevice.didConnectControl() }
         receiver.onFirstBrowserVideo = { [weak self] in
             guard let self, self.running, self.outputMode == .browser, self.browserBackgroundRecovery != .ready else { return }
             self.browserBackgroundRecovery = .ready
@@ -1448,6 +1449,17 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             }
         }
         sameDevice.onLog = { [weak self] in self?.log($0) }
+        sameDevice.onRequestWiFiRecovery = { [weak self] in
+            guard let self, self.running, self.modeControl.selectedSegmentIndex == 1 else { return }
+            let addresses = ReceiverConfiguration.localIPv4Addresses()
+            self.log(CWL("5 秒内未收到 CarPlay 控制连接（本机地址：{1}），正在重连 Wi-Fi", [String(describing: addresses.joined(separator: ", "))]))
+            let result = WiFiRecovery.reconnect()
+            self.log("Wi-Fi 重连：\(result)")
+            if !result.hasPrefix("已请求") {
+                self.startupHint.text = CWL("连接较久时，可尝试在系统设置中关闭再打开 Wi-Fi。当前仍在继续连接。")
+                self.startupHint.isHidden = false
+            }
+        }
         sameDevice.onFinished = { [weak self] message in
             self?.stop()
             self?.statusLabel.text = message
@@ -2929,8 +2941,10 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         reloadVisibleSettings()
     }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
-        guard fullscreenContainer != nil, UIDevice.current.userInterfaceIdiom == .pad else { return .all }
-        return orientationControl.selectedSegmentIndex == 1 ? .portrait : .landscape
+        guard fullscreenContainer != nil else { return .all }
+        if UIDevice.current.userInterfaceIdiom == .pad, orientationControl.selectedSegmentIndex == 1 { return .portrait }
+        // 手机全屏固定横屏显示。
+        return .landscape
     }
     @objc private func showFullscreen() {
         guard displayedVideo, fullscreenContainer == nil else { return }
@@ -2949,9 +2963,10 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         if !sessionHasVehicleButton { addFullscreenExitButton(to: container) }
         navigationController?.setNavigationBarHidden(true, animated: false)
         setNeedsStatusBarAppearanceUpdate(); setNeedsUpdateOfHomeIndicatorAutoHidden()
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            setNeedsUpdateOfSupportedInterfaceOrientations()
-            view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: supportedInterfaceOrientations)) { [weak self] _ in
+        setNeedsUpdateOfSupportedInterfaceOrientations()
+        let mask = supportedInterfaceOrientations
+        view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { [weak self] _ in
+            if UIDevice.current.userInterfaceIdiom == .pad {
                 self?.log(CWL("请把 iPad 旋转到所选方向以获得全屏画面"))
             }
         }
@@ -3022,6 +3037,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             setNeedsStatusBarAppearanceUpdate()
             setNeedsUpdateOfHomeIndicatorAutoHidden()
             view.layoutIfNeeded()
+        }
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait), errorHandler: nil)
         }
         pictureInPicture.sourceMayBeReady()
     }
