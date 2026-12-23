@@ -1,11 +1,11 @@
 # TTWplay 500SR 定制版（基于官方 1.2.2 / Build 30）
 
 - 包名：`com.ttwplay.app`（与官方 1.2.2 一致，可覆盖安装）
-- 版本：1.1.0（Build 34）
+- 版本：1.2.0（Build 35）
 - 应用名：TTWplay（Bundle ID 改为 com.ttwplay.app，可与原 CarWithin 同时安装）
 - 车型固定为「春风 500SR（星光白）」，颜色「星光白」，设置内不再提供车型/输出档位选择
 - 首页改用三 Tab 玻璃风格仪表盘：显示设置 / WiFi 设置 / 设置
-- 首页车辆卡片使用自定义的 500SR 透明底车型图（`App/Support/vehicle-hero.png`，卡片底色跟随深浅色模式）
+- 首页车辆卡片使用 500SR 车型图（`App/Support/vehicle-hero.png`，750×500 浅色背景整卡铺满）
 - WiFi 设置 Tab 提供「读取当前 Wi-Fi 并填入预设名称」一键按钮（需要定位权限；Info.plist 已开启 `TDSWiFiNameDetection=YES`，并嵌入 `com.apple.developer.networking.wifi-info` 权限）
 - 春风 500SR 的 PXC 保活/通用应答/对时处理已按 5.21 修复补丁并入源码
 - 内置 MFi 身份（`App/BundledIdentity/`，不进 Git；CI 用 Secrets 写入）
@@ -19,3 +19,5 @@
 - `MFI_CERT_P7B_BASE64`
 - `MFI_LEAF_CER_BASE64`
 - `MFI_PRIVATE_X963_BASE64`
+
+- 1.2.0：首页车辆图改回 1.0.0 的整卡铺满版本；首页年份改为 2026

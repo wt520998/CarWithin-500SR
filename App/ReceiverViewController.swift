@@ -426,7 +426,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private static let dashboardVehicleBrand = "春风"
     private static let dashboardVehicleModel = "500SR（星光白）"
     private static let dashboardVehicleColor = "电子油门版"
-    private static let dashboardVehicleYear = "2025"
+    private static let dashboardVehicleYear = "2026"
     private static let headerDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
