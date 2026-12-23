@@ -130,8 +130,8 @@ enum WiFiCredentials {
 /// values are kept in a protected file under Application Support instead.
 enum DeviceKeychain {
     private static let lock = NSLock()
-    private static let airPlayService = "local.tds.carkit.airplay"
-    private static let controllerService = "local.tds.carkit.controllers"
+    static let airPlayService = "local.tds.carkit.airplay"
+    static let controllerService = "local.tds.carkit.controllers"
     private static let unavailable: Set<OSStatus> = [errSecMissingEntitlement, errSecNotAvailable]
 
     private static func fallbackDirectory() -> URL? {
