@@ -1,0 +1,98 @@
+name: build-500sr
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-500sr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write bundled MFi identity from secrets
+        env:
+          MFI_CERT_P7B_BASE64: ${{ secrets.MFI_CERT_P7B_BASE64 }}
+          MFI_LEAF_CER_BASE64: ${{ secrets.MFI_LEAF_CER_BASE64 }}
+          MFI_PRIVATE_X963_BASE64: ${{ secrets.MFI_PRIVATE_X963_BASE64 }}
+        run: |
+          python3 - <<'PY'
+          import base64, os, pathlib
+          values = {
+              "certificate.p7b": os.environ.get("MFI_CERT_P7B_BASE64", "").strip(),
+              "leaf.cer": os.environ.get("MFI_LEAF_CER_BASE64", "").strip(),
+              "private.x963": os.environ.get("MFI_PRIVATE_X963_BASE64", "").strip(),
+          }
+          if not any(values.values()):
+              print("MFi secrets not configured; building without bundled identity")
+              raise SystemExit(0)
+          if not all(values.values()):
+              raise SystemExit("MFi secrets incomplete")
+          out = pathlib.Path("App/BundledIdentity")
+          out.mkdir(parents=True, exist_ok=True)
+          for name, value in values.items():
+              target = out / name
+              target.write_bytes(base64.b64decode(value))
+              print(name, target.stat().st_size)
+          PY
+
+      - name: Generate Xcode project
+        env:
+          TDS_BUNDLE_IDENTIFIER: com.hanlinzhou.SameDeviceCarPlayPoC
+        run: python3 Tools/generate_project.py
+
+      - name: Build unsigned arm64
+        run: |
+          set -o pipefail
+          xcodebuild -project TDSCarKit.xcodeproj -scheme TDSCarKit \
+            -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath build/source 2>&1 | tee build-xcode.log | tail -100
+
+      - name: Verify and embed Wi-Fi entitlement
+        run: |
+          set -e
+          APP=$(find build/source/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          echo "app: $APP"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :TDSWiFiNameDetection' "$APP/Info.plist"
+          ls -lh "$APP"
+          codesign --force --deep --sign - --entitlements App/TDSCarKit.entitlements "$APP" || true
+          codesign -d --entitlements :- "$APP" 2>&1 | head -30 || true
+
+      - name: Package IPA
+        run: |
+          set -e
+          mkdir -p build/Payload
+          APP=$(find build/source/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          cp -R "$APP" build/Payload/
+          cd build && zip -qry CarWithin-500SR-1.2.2-unsigned.ipa Payload
+          ls -lh CarWithin-500SR-1.2.2-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CarWithin-500SR-ipa
+          path: build/CarWithin-500SR-1.2.2-unsigned.ipa
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log
+          path: build-xcode.log
+          if-no-files-found: ignore
