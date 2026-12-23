@@ -49,7 +49,7 @@ enum MotorcycleProfile: String, CaseIterable {
             .kove650: "凯越 650", .qjSaisai600RS: "钱江 26 款赛 600RS 竞技版",
             .cfmoto450MT: "春风 450MT", .cfmoto450NK: "春风 450NK",
             .cfmoto675NK: "春风 675NK", .cfmoto800NKAdvanced: "春风 800NK Advanced",
-            .cfmoto500SR: "春风 500SR（电子油门版）", .vogeSR150C: "无极 SR150C",
+            .cfmoto500SR: "春风 500SR（星光白）", .vogeSR150C: "无极 SR150C",
             .kove800XHard: "凯越 800X 硬汉", .kove800XEasyConn: "凯越 800X（23 款旅行版）", .kove800XTravel24: "凯越 800X（24 款旅行版）",
             .kove450R: "凯越 450R（曼岛一代）", .kove450RR: "凯越 450RR（曼岛二代）",
             .kove450RRHighPerf: "凯越 450RR 高性能版", .kove450RRManIsland2: "凯越 450RR 曼岛Ⅱ", .ufr150vvl: "豪爵 UFR150 VVL"]

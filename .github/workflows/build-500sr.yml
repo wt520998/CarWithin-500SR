@@ -50,7 +50,7 @@ jobs:
 
       - name: Generate Xcode project
         env:
-          TDS_BUNDLE_IDENTIFIER: com.hanlinzhou.SameDeviceCarPlayPoC
+          TDS_BUNDLE_IDENTIFIER: com.ttwplay.app
         run: python3 Tools/generate_project.py
 
       - name: Build unsigned arm64

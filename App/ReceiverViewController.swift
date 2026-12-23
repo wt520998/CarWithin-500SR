@@ -395,7 +395,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let vehicleModelLabel = UILabel()
     private let vehicleYearLabel = UILabel()
     private let fpsBadgeLabel = UILabel()
-    private let vehicleArtView = VehicleArtView(frame: .zero)
     private let quickTitleLabel = UILabel()
     private let quickSubtitleLabel = UILabel()
     private let statusDot = UIView()
@@ -425,8 +424,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         return UIImage(named: "vehicle-hero")
     }()
     private static let dashboardVehicleBrand = "春风"
-    private static let dashboardVehicleModel = "500SR（电子油门版）"
-    private static let dashboardVehicleColor = "星光白"
+    private static let dashboardVehicleModel = "500SR（星光白）"
+    private static let dashboardVehicleColor = "电子油门版"
     private static let dashboardVehicleYear = "2025"
     private static let headerDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -852,8 +851,16 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         if clearPhase { refreshProjectionActivity() }
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(true, animated: false)
+        refreshHomeUI()
+        refreshWiFiTab()
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        navigationController?.setNavigationBarHidden(true, animated: false)
         if !running { modeChanged() }
         refreshHomeUI()
         refreshWiFiTab()
@@ -900,11 +907,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     override func viewDidLoad() {
         super.viewDidLoad()
         didShowInstrumentSuggestion = true
-        title = "CarWithin"
+        title = "TTWplay"
         navigationItem.largeTitleDisplayMode = .never
         view.backgroundColor = .systemGroupedBackground
-        navigationItem.rightBarButtonItem = UIBarButtonItem(image: UIImage(systemName: "gearshape.fill"), style: .plain, target: self, action: #selector(toggleSettings))
-        navigationItem.rightBarButtonItem?.accessibilityLabel = CWL("设置")
         locationManager.delegate = self
         heading.font = .systemFont(ofSize: 32, weight: .bold)
         heading.numberOfLines = 0
@@ -915,8 +920,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         statusLabel.textColor = .systemBlue
         let savedName = UserDefaults.standard.string(forKey: "receiverName")
         // Earlier default names follow the rename; a name the user typed is kept.
-        let legacyDefaults: Set<String> = ["TDS Car Kit", "CarPlays"]
-        nameField.text = savedName.map { legacyDefaults.contains($0) ? "CarWithin" : $0 } ?? "CarWithin"
+        let legacyDefaults: Set<String> = ["TDS Car Kit", "CarPlays", "CarWithin"]
+        nameField.text = savedName.map { legacyDefaults.contains($0) ? "TTWplay" : $0 } ?? "TTWplay"
         ipField.text = ReceiverConfiguration.localIPv4Addresses().first
         let selectedPreset = WiFiPresetStore.selected()
         ssidField.text = selectedPreset?.ssid ?? UserDefaults.standard.string(forKey: "wifiSSID")
@@ -1643,7 +1648,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
 
     private func makeHeaderView() -> UIView {
         let wordmarkFont = UIFont.systemFont(ofSize: 25, weight: .heavy)
-        let wordmark = NSMutableAttributedString(string: "CarWithin", attributes: [
+        let wordmark = NSMutableAttributedString(string: "TTWplay", attributes: [
             .font: wordmarkFont, .foregroundColor: HomePalette.primaryText
         ])
         wordmark.append(NSAttributedString(string: ".", attributes: [
@@ -1697,7 +1702,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
 
     private func makeVehicleCard() -> UIView {
-        let card = GlassCardView(cornerRadius: 28)
+        let card = HeroCardView(image: Self.dashboardHeroImage, cornerRadius: 28)
         let tap = UITapGestureRecognizer(target: self, action: #selector(openVehicleDisplaySettings))
         card.addGestureRecognizer(tap)
         card.isUserInteractionEnabled = true
@@ -1751,18 +1756,14 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         modelRow.spacing = 6
         modelRow.translatesAutoresizingMaskIntoConstraints = false
 
-        vehicleArtView.translatesAutoresizingMaskIntoConstraints = false
         let statusBlock = makeVehicleStatusStack()
         statusBlock.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(topRow)
         card.addSubview(modelRow)
         card.addSubview(statusBlock)
-        card.addSubview(vehicleArtView)
         let modelTrailing = modelRow.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16)
         let statusWidth = statusBlock.widthAnchor.constraint(equalToConstant: 130)
         statusWidth.priority = UILayoutPriority(750)
-        let artWidth = vehicleArtView.widthAnchor.constraint(equalTo: card.widthAnchor, multiplier: 0.52)
-        artWidth.priority = UILayoutPriority(749)
         NSLayoutConstraint.activate([
             card.heightAnchor.constraint(equalToConstant: 250),
             topRow.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 20),
@@ -1772,16 +1773,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             modelTrailing,
             modelRow.topAnchor.constraint(equalTo: topRow.bottomAnchor, constant: 10),
             statusBlock.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 20),
-            statusBlock.trailingAnchor.constraint(lessThanOrEqualTo: vehicleArtView.leadingAnchor, constant: -6),
-            statusBlock.centerYAnchor.constraint(equalTo: vehicleArtView.centerYAnchor),
+            statusBlock.trailingAnchor.constraint(lessThanOrEqualTo: card.trailingAnchor, constant: -12),
+            statusBlock.centerYAnchor.constraint(equalTo: card.centerYAnchor, constant: 24),
             statusBlock.topAnchor.constraint(greaterThanOrEqualTo: modelRow.bottomAnchor, constant: 8),
             statusBlock.bottomAnchor.constraint(lessThanOrEqualTo: card.bottomAnchor, constant: -12),
-            vehicleArtView.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -4),
-            vehicleArtView.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -4),
-            vehicleArtView.topAnchor.constraint(greaterThanOrEqualTo: modelRow.bottomAnchor, constant: 2),
-            vehicleArtView.heightAnchor.constraint(equalToConstant: 145),
-            statusWidth,
-            artWidth
+            statusWidth
         ])
         return card
     }
@@ -2107,7 +2103,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
 
     @objc private func openVehicleDisplaySettings() {
-        let alert = UIAlertController(title: CWL("首页车辆"), message: "春风 500SR（电子油门版） · 星光白", preferredStyle: .alert)
+        let alert = UIAlertController(title: CWL("首页车辆"), message: "春风 500SR（星光白） · 电子油门版", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: CWL("好"), style: .default))
         present(alert, animated: true)
     }
@@ -2226,7 +2222,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         let plan = planDisplay(for: targetScreen)
         let fps = outputMode.motorcycleProfile?.pxcProfile.fps ?? plan.fps
         fpsBadgeLabel.text = "\(fps) FPS"
-        vehicleArtView.setImage(Self.dashboardHeroImage)
     }
 
     private func refreshQuickConnectUI() {
@@ -2273,7 +2268,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         let fps = outputMode.motorcycleProfile?.pxcProfile.fps ?? plan.fps
         displaySizeRow?.valueLabel.text = "\(plan.width)×\(plan.height) · \(fps) FPS"
         displayIconRow?.valueLabel.text = iconSizeControl.selectedTitle
-        displayVehicleRow?.valueLabel.text = "春风 500SR（电子油门版）"
+        displayVehicleRow?.valueLabel.text = "春风 500SR（星光白）"
     }
 
     private func refreshWiFiTab() {
@@ -2841,7 +2836,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         config.instrumentTouchEnabled = supportsInstrumentTouch && instrumentTouchSwitch.isOn && !browserMapSwitch.isOn
         if carButtonSwitch.isOn {
             config.oemIconPNG = customVehicleIcon ?? Self.carButtonIcon
-            config.oemIconLabel = String((nameField.text ?? "").prefix(12)).isEmpty ? "CarWithin" : String((nameField.text ?? "").prefix(12))
+            config.oemIconLabel = String((nameField.text ?? "").prefix(12)).isEmpty ? "TTWplay" : String((nameField.text ?? "").prefix(12))
         }
         let source = outputMode != .browser ? headUnitOutput.selectedTitle
             : followsCarScreen ? (screen.map { CWL("车机屏幕 {1}", [String(describing: $0.title)]) } ?? CWL("尚无车机屏幕，用固定分辨率")) : CWL("固定尺寸")
@@ -3018,7 +3013,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             container.removeFromSuperview()
             fullscreenContainer = nil
             restoreInlineVideoSurface()
-            navigationController?.setNavigationBarHidden(false, animated: false)
+            navigationController?.setNavigationBarHidden(true, animated: false)
             setNeedsUpdateOfSupportedInterfaceOrientations()
             setNeedsStatusBarAppearanceUpdate()
             setNeedsUpdateOfHomeIndicatorAutoHidden()
@@ -3058,7 +3053,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         } catch {
             if (error as NSError).domain == NSOSStatusErrorDomain,
                (error as NSError).code == Int(errSecMissingEntitlement) {
-                passwordStatus.text = CWL("当前签名无法读取钥匙串（-34018）。请手动输入 Wi-Fi 密码，密码仅在本次 App 运行期间保留。")
+                passwordStatus.text = CWL("无法读取已保存的 Wi-Fi 密码，请重新输入。")
             } else { passwordStatus.text = CWL("无法读取已保存的密码，请重新输入。") }
         }
     }
@@ -3378,7 +3373,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                 waitForLocalNetwork(waitingForVehicle: false)
                 return
             }
-            var config = ReceiverConfiguration(name: nameField.text ?? "CarWithin", address: address,
+            var config = ReceiverConfiguration(name: nameField.text ?? "TTWplay", address: address,
                 ssid: carLinkHandoff?.bootstrap.ssid ?? ssidField.text ?? "", password: carLinkHandoff?.bootstrap.passphrase ?? password, wifiChannel: channel, audioEnabled: soundOutput != .phone || audioRequiredForInstrument,
                 videoOutputPort: outputPort, secureVideoOutputPort: httpsPort,
                 deviceID: ReceiverConfiguration.persistentDeviceID())
@@ -3489,7 +3484,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         guard let identity else { return }
         let addresses = ReceiverConfiguration.localIPv4Addresses()
         if !addresses.contains(ipField.text ?? "") { ipField.text = browserAddress ?? addresses.first }
-        var config = ReceiverConfiguration(name: nameField.text ?? "CarWithin", address: ipField.text ?? "",
+        var config = ReceiverConfiguration(name: nameField.text ?? "TTWplay", address: ipField.text ?? "",
             ssid: ssidField.text ?? "", password: password, wifiChannel: channel, audioEnabled: soundOutput != .phone || audioRequiredForInstrument,
             videoOutputPort: outputPort, secureVideoOutputPort: httpsPort,
             deviceID: ReceiverConfiguration.persistentDeviceID())
@@ -4709,7 +4704,7 @@ extension ReceiverViewController {
     }
     @objc private func receiverNameChanged() {
         guard !running else { return }
-        UserDefaults.standard.set(nameField.text ?? "CarWithin", forKey: "receiverName")
+        UserDefaults.standard.set(nameField.text ?? "TTWplay", forKey: "receiverName")
     }
 
     /// Shows settings and, when needed, takes the user to the relevant tab / connection settings.
@@ -4728,7 +4723,7 @@ extension ReceiverViewController {
 
     fileprivate func settingsDismissed() {
         view.endEditing(true)
-        UserDefaults.standard.set(nameField.text ?? "CarWithin", forKey: "receiverName")
+        UserDefaults.standard.set(nameField.text ?? "TTWplay", forKey: "receiverName")
         saveHeadUnitOutput()
         refreshNetworkSummary(); refreshVideoOutputSummary(); updateVideoAspect()
         updatePictureInPicturePolicy()
@@ -5105,7 +5100,7 @@ extension ReceiverViewController {
                 connection.append(.page(CWL("HTTPS 设置"), icon: ("lock.shield", .systemBlue)) { [unowned self] in self.httpsSettingsPage() })
             }
             return [
-                SettingsSection(CWL("连接与输出"), footer: CWL("当前车型固定为春风 500SR（电子油门版）。"), connection),
+                SettingsSection(CWL("连接与输出"), footer: CWL("当前车型固定为春风 500SR（星光白）。"), connection),
                 SettingsSection("CarPlay", footer: CWL("停止投屏后可切换。纯地图只影响外接画面，请在手机上操作。等待副屏或副屏断开时显示主屏。"), [
                     .page(CWL("画面"), icon: ("rectangle.on.rectangle", .systemGreen), detail: { [unowned self] in
                         if self.outputMode.isZXMoto { return "800×400 · H.264 · 30 FPS" }
@@ -5575,7 +5570,7 @@ extension ReceiverViewController {
             var sections: [SettingsSection] = []
             if modeControl.selectedSegmentIndex != 2 {
                 sections.append(SettingsSection(footer: CWL("车辆名称显示在 iPhone 的 CarPlay 车辆列表中。"), [
-                    .field(CWL("车辆名称"), nameField, placeholder: "CarWithin")
+                    .field(CWL("车辆名称"), nameField, placeholder: "TTWplay")
                 ]))
             }
             var button: [SettingsRow] = [.control(CWL("显示车辆按钮"), icon: ("car.side.fill", .systemTeal), carButtonSwitch)]
@@ -6813,7 +6808,7 @@ extension ReceiverViewController {
             icon.heightAnchor.constraint(equalTo: icon.widthAnchor)
         ])
         let name = UILabel()
-        name.text = "CarWithin"
+        name.text = "TTWplay"
         name.font = .preferredFont(forTextStyle: .title2)
         name.adjustsFontForContentSizeCategory = true
         name.accessibilityTraits.insert(.header)

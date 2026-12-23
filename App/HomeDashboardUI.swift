@@ -194,6 +194,47 @@ final class GlassCardView: UIView {
     }
 }
 
+/// Vehicle card backdrop: the original vehicle photo blended into its own background so the
+/// card around it reads as one continuous surface.
+final class HeroCardView: UIView {
+    private let imageView = UIImageView()
+    private let corner: CGFloat
+
+    init(image: UIImage?, cornerRadius: CGFloat = 28) {
+        self.corner = cornerRadius
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        layer.cornerRadius = cornerRadius
+        layer.cornerCurve = .continuous
+        layer.masksToBounds = true
+        layer.borderWidth = 1
+        layer.borderColor = HomePalette.cardBorder.resolvedColor(with: traitCollection).cgColor
+        imageView.image = image
+        imageView.contentMode = .scaleAspectFill
+        imageView.clipsToBounds = true
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(imageView)
+        NSLayoutConstraint.activate([
+            imageView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            imageView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            imageView.topAnchor.constraint(equalTo: topAnchor),
+            imageView.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        layer.borderColor = HomePalette.cardBorder.resolvedColor(with: traitCollection).cgColor
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        layer.borderColor = HomePalette.cardBorder.resolvedColor(with: traitCollection).cgColor
+    }
+}
+
 /// A capsule action button with the light-blue gradient used by the quick-connect card.
 final class PrimaryPillButton: UIButton {
     private let gradientLayer = CAGradientLayer()
