@@ -266,11 +266,11 @@ final class HeroCardView: UIView {
         ]
         let scrim = HomePalette.backgroundTop.resolvedColor(with: trait)
         scrimLayer.colors = [
-            scrim.withAlphaComponent(0.97).cgColor,
-            scrim.withAlphaComponent(0.86).cgColor,
+            scrim.withAlphaComponent(0.98).cgColor,
+            scrim.withAlphaComponent(0.92).cgColor,
             scrim.withAlphaComponent(0).cgColor
         ]
-        scrimLayer.locations = [0, 0.36, 0.72]
+        scrimLayer.locations = [0, 0.44, 0.80]
         layer.borderColor = HomePalette.cardBorder.resolvedColor(with: trait).cgColor
     }
 
