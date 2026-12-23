@@ -80,14 +80,16 @@ jobs:
           set -e
           mkdir -p build/Payload
           APP=$(find build/source/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
           cp -R "$APP" build/Payload/
-          cd build && zip -qry CarWithin-500SR-1.2.2-unsigned.ipa Payload
-          ls -lh CarWithin-500SR-1.2.2-unsigned.ipa
+          cd build && zip -qry "TTWplay-${VERSION}-unsigned.ipa" Payload
+          rm -rf Payload
+          ls -lh "TTWplay-${VERSION}-unsigned.ipa"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: CarWithin-500SR-ipa
-          path: build/CarWithin-500SR-1.2.2-unsigned.ipa
+          name: TTWplay-ipa
+          path: build/TTWplay-*-unsigned.ipa
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
