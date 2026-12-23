@@ -199,6 +199,9 @@ final class GlassCardView: UIView {
 final class HeroCardView: UIView {
     private let imageView = UIImageView()
     private let corner: CGFloat
+    private let backgroundLayer = CAGradientLayer()
+    private let glowLayer = CAGradientLayer()
+    private let scrimLayer = CAGradientLayer()
 
     init(image: UIImage?, cornerRadius: CGFloat = 28) {
         self.corner = cornerRadius
@@ -209,29 +212,76 @@ final class HeroCardView: UIView {
         layer.masksToBounds = true
         layer.borderWidth = 1
         layer.borderColor = HomePalette.cardBorder.resolvedColor(with: traitCollection).cgColor
+
+        backgroundLayer.startPoint = CGPoint(x: 0, y: 0)
+        backgroundLayer.endPoint = CGPoint(x: 1, y: 1)
+        layer.addSublayer(backgroundLayer)
+        glowLayer.type = .radial
+        glowLayer.startPoint = CGPoint(x: 0.72, y: 0.35)
+        glowLayer.endPoint = CGPoint(x: 1.25, y: 1.05)
+        layer.addSublayer(glowLayer)
+
         imageView.image = image
-        imageView.contentMode = .scaleAspectFill
+        imageView.contentMode = .scaleAspectFit
         imageView.clipsToBounds = true
         imageView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(imageView)
+
+        let aspect = image.map { max($0.size.width, 1) / max($0.size.height, 1) } ?? 1.15
         NSLayoutConstraint.activate([
-            imageView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            imageView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            imageView.topAnchor.constraint(equalTo: topAnchor),
-            imageView.bottomAnchor.constraint(equalTo: bottomAnchor)
+            imageView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
+            imageView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            imageView.heightAnchor.constraint(equalTo: heightAnchor),
+            imageView.widthAnchor.constraint(equalTo: heightAnchor, multiplier: aspect)
         ])
+
+        // Fade the artwork behind the text block; the palette follows light/dark mode.
+        scrimLayer.startPoint = CGPoint(x: 0, y: 0.5)
+        scrimLayer.endPoint = CGPoint(x: 1, y: 0.5)
+        layer.addSublayer(scrimLayer)
+        updateColors()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        backgroundLayer.frame = bounds
+        glowLayer.frame = bounds
+        scrimLayer.frame = bounds
+        CATransaction.commit()
+    }
+
+    private func updateColors() {
+        let trait = traitCollection
+        backgroundLayer.colors = [
+            HomePalette.cardTop.resolvedColor(with: trait).cgColor,
+            HomePalette.cardBottom.resolvedColor(with: trait).cgColor
+        ]
+        glowLayer.colors = [
+            HomePalette.glow.resolvedColor(with: trait).withAlphaComponent(0.30).cgColor,
+            UIColor.clear.cgColor
+        ]
+        let scrim = HomePalette.backgroundTop.resolvedColor(with: trait)
+        scrimLayer.colors = [
+            scrim.withAlphaComponent(0.97).cgColor,
+            scrim.withAlphaComponent(0.86).cgColor,
+            scrim.withAlphaComponent(0).cgColor
+        ]
+        scrimLayer.locations = [0, 0.36, 0.72]
+        layer.borderColor = HomePalette.cardBorder.resolvedColor(with: trait).cgColor
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        layer.borderColor = HomePalette.cardBorder.resolvedColor(with: traitCollection).cgColor
+        updateColors()
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
-        layer.borderColor = HomePalette.cardBorder.resolvedColor(with: traitCollection).cgColor
+        updateColors()
     }
 }
 

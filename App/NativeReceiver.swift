@@ -179,6 +179,8 @@ final class NativeReceiver {
     var onVideoOutputState: ((String) -> Void)?
     enum Failure { case defunctListener, other }
     var onFailure: ((Failure) -> Void)?
+    /// Main thread: the reason passed to `fail`, available right before `onFailure` fires.
+    private(set) var lastFailureMessage: String?
     var onInstrumentRecoveryExpired: ((ReconnectingInstrument) -> Void)?
 
     /// BMS updates are serialized with output startup; CoreGraphics images are
@@ -669,6 +671,7 @@ final class NativeReceiver {
         let stopped = generation
         DispatchQueue.main.async { [weak self] in
             guard let self, self.generation == stopped else { return }
+            self.lastFailureMessage = message
             self.onFailure?(reason)
         }
     }

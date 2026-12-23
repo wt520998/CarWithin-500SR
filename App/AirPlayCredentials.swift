@@ -125,23 +125,101 @@ enum WiFiCredentials {
     }
 }
 
+/// Keychain helper that never blocks startup on self-signed / TrollStore installs.
+/// When the signing profile has no Keychain entitlement (`-34018` / `-25291`),
+/// values are kept in a protected file under Application Support instead.
+enum DeviceKeychain {
+    private static let lock = NSLock()
+    private static let airPlayService = "local.tds.carkit.airplay"
+    private static let controllerService = "local.tds.carkit.controllers"
+    private static let unavailable: Set<OSStatus> = [errSecMissingEntitlement, errSecNotAvailable]
+
+    private static func fallbackDirectory() -> URL? {
+        let manager = FileManager.default
+        guard let base = try? manager.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
+        let directory = base.appendingPathComponent("DeviceKeychain", isDirectory: true)
+        if !manager.fileExists(atPath: directory.path) {
+            try? manager.createDirectory(at: directory, withIntermediateDirectories: true,
+                                         attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        }
+        return directory
+    }
+    private static func fallbackURL(_ service: String, _ account: String) -> URL? {
+        guard let directory = fallbackDirectory() else { return nil }
+        let name = SHA256.hash(data: Data((service + "\n" + account).utf8)).map { String(format: "%02x", $0) }.joined()
+        return directory.appendingPathComponent(name + ".bin")
+    }
+    private static func readFallback(_ service: String, _ account: String) -> Data? {
+        guard let url = fallbackURL(service, account) else { return nil }
+        return try? Data(contentsOf: url)
+    }
+    @discardableResult
+    private static func writeFallback(_ data: Data?, service: String, account: String) -> Bool {
+        guard let url = fallbackURL(service, account) else { return false }
+        do {
+            if let data {
+                try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            } else {
+                try? FileManager.default.removeItem(at: url)
+            }
+            return true
+        } catch { return false }
+    }
+    private static func query(service: String, account: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
+    }
+
+    static func data(service: String, account: String) throws -> Data? {
+        var lookup = query(service: service, account: account)
+        lookup[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(lookup as CFDictionary, &result)
+        if status == errSecSuccess, let data = result as? Data { return data }
+        if status == errSecItemNotFound || unavailable.contains(status) {
+            lock.lock(); defer { lock.unlock() }
+            return readFallback(service, account)
+        }
+        throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+    }
+    static func set(_ data: Data, service: String, account: String) throws {
+        let attributes: [String: Any] = [kSecValueData as String: data,
+                                          kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        var status = SecItemUpdate(query(service: service, account: account) as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            var item = query(service: service, account: account)
+            item.merge(attributes) { _, new in new }
+            status = SecItemAdd(item as CFDictionary, nil)
+        }
+        if status == errSecSuccess {
+            lock.lock(); writeFallback(nil, service: service, account: account); lock.unlock()
+            return
+        }
+        if unavailable.contains(status) {
+            lock.lock(); let saved = writeFallback(data, service: service, account: account); lock.unlock()
+            if saved { return }
+        }
+        throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+    }
+    static func remove(service: String, account: String) throws {
+        let status = SecItemDelete(query(service: service, account: account) as CFDictionary)
+        lock.lock(); writeFallback(nil, service: service, account: account); lock.unlock()
+        guard status == errSecSuccess || status == errSecItemNotFound || unavailable.contains(status) else {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+        }
+    }
+    static func controllerAccount(_ identifier: String) -> String {
+        SHA256.hash(data: Data(identifier.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
 /// Persistent receiver key, independent of the accessory certificate identity.
 final class AirPlayCredentials {
     let signingKey: Curve25519.Signing.PrivateKey
     let identifier: String
-    private func pairingQuery(_ identifier: String) -> [String: Any] {
-        let account = SHA256.hash(data: Data(identifier.utf8)).map { String(format: "%02x", $0) }.joined()
-        return [kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: "local.tds.carkit.controllers", kSecAttrAccount as String: account]
-    }
     func controller(_ identifier: String) throws -> Curve25519.Signing.PublicKey? {
-        var query = pairingQuery(identifier); query[kSecReturnData as String] = true
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = result as? Data else {
-            throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
-        }
+        guard let data = try DeviceKeychain.data(service: DeviceKeychain.controllerService,
+            account: DeviceKeychain.controllerAccount(identifier)) else { return nil }
         return try Curve25519.Signing.PublicKey(rawRepresentation: data)
     }
     func saveController(_ identifier: String, key: Data) throws {
@@ -149,28 +227,18 @@ final class AirPlayCredentials {
             guard existing.rawRepresentation == key else { throw ProtocolError.malformed(CWL("已配对控制端的密钥发生变化")) }
             return
         }
-        var item = pairingQuery(identifier); item[kSecValueData as String] = key
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(item as CFDictionary, nil)
-        guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+        try DeviceKeychain.set(key, service: DeviceKeychain.controllerService,
+                               account: DeviceKeychain.controllerAccount(identifier))
     }
     init() throws {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "local.tds.carkit.airplay", kSecAttrAccount as String: "identity"]
-        var lookup = query; lookup[kSecReturnData as String] = true
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(lookup as CFDictionary, &result)
-        if status == errSecSuccess, let data = result as? Data {
+        if let data = try DeviceKeychain.data(service: DeviceKeychain.airPlayService, account: "identity") {
             let values = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
             guard let key = values?["key"] as? Data, let id = values?["id"] as? String else { throw ProtocolError.malformed(CWL("已存储的 AirPlay 身份无效")) }
             signingKey = try Curve25519.Signing.PrivateKey(rawRepresentation: key); identifier = id
-        } else if status == errSecItemNotFound {
+        } else {
             signingKey = Curve25519.Signing.PrivateKey(); identifier = UUID().uuidString
             let data = try PropertyListSerialization.data(fromPropertyList: ["key": signingKey.rawRepresentation, "id": identifier], format: .binary, options: 0)
-            var item = query; item[kSecValueData as String] = data
-            item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            let stored = SecItemAdd(item as CFDictionary, nil)
-            guard stored == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(stored)) }
-        } else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+            try DeviceKeychain.set(data, service: DeviceKeychain.airPlayService, account: "identity")
+        }
     }
 }

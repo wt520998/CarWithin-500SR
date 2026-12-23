@@ -1400,7 +1400,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             self.listenerRetries.removeAll { now - $0 >= 60 }
             guard reason == .defunctListener, self.outputMode == .browser,
                   self.modeControl.selectedSegmentIndex == 1, self.videoOutputSwitch.isOn,
-                  self.listenerRetries.count < 2 else { self.stop(); return }
+                  self.listenerRetries.count < 2 else {
+                self.stop()
+                if let message = self.receiver.lastFailureMessage { self.statusLabel.text = message }
+                return
+            }
             self.listenerRetries.append(now)
             self.browserBackgroundRecovery = .awaitingVideo
             self.restartCarPlay(reason: CWL("浏览器投屏监听失效，正在恢复连接"), preservingBackgroundAudio: true)
