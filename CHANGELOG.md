@@ -4,6 +4,14 @@
 
 完整安装包、校验文件与各版详细发布附件请见 [GitHub Releases](https://github.com/xmz28/CarWithin/releases)。
 
+## TTWplay 1.4.5（Build 39）更新
+
+- 跟进原项目 CarWithin iOS 1.4.1（Build 33），保留春风 500SR 定制（TTWplay、固定 500SR 星光白、三 Tab 首页、Wi-Fi 预设读取，中文界面）。
+- 设置首页按用途分组；「后台与自动化 → 随车自动化」可开启出画后自动锁屏，或设置断电 5、10、30、60 秒后停止投屏，倒计时内恢复供电会取消停止。
+- 快捷指令「停止 CarPlay」可在后台执行，等待连接时也能取消启动。
+- 浏览器投屏遇到 HTTP 80 端口被占用时尝试备用端口，请按 App 显示的完整地址访问。
+- 「反馈与建议」导出日志时可查看最近一次投屏的阶段、音频中断和输出切换记录。
+
 ## TTWplay 1.4.0（Build 38）更新
 
 - 跟进原项目 CarWithin iOS 1.4.0（Build 32），保留春风 500SR 定制（TTWplay、固定 500SR 星光白、三 Tab 首页、Wi-Fi 预设读取，中文界面）。
